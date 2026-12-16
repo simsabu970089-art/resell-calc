@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>리셀 손익 계산기</title>
+<style>
+  :root{
+    --paper:#F3F0E8;
+    --card:#FFFDF6;
+    --ink:#14171C;
+    --ink-2:#5D626C;
+    --ink-3:#8A8F99;
+    --line:#D9D2C2;
+    --line-2:#EBE5D6;
+    --accent:#C6431C;
+    --accent-ink:#FFF6F2;
+    --good:#0A6F4D;
+    --good-bg:#E4F0E7;
+    --bad:#A8271F;
+    --bad-bg:#F7E6E2;
+    --mark:#F0E3C4;
+    --shadow:0 1px 0 rgba(20,23,28,.04);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --paper:#0D1013;
+      --card:#15191E;
+      --ink:#F2EFE7;
+      --ink-2:#A2A8B2;
+      --ink-3:#787E88;
+      --line:#2C323A;
+      --line-2:#20252B;
+      --accent:#FF7B49;
+      --accent-ink:#1A0E08;
+      --good:#4BDCA0;
+      --good-bg:#10281F;
+      --bad:#FF7A6E;
+      --bad-bg:#2A1614;
+      --mark:#3A2F14;
+      --shadow:none;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+    font-size:15px;
+    line-height:1.5;
+    letter-spacing:-.01em;
+    padding-bottom:calc(28px + env(safe-area-inset-bottom));
+    background-image:repeating-linear-gradient(to bottom, transparent 0 27px, color-mix(in srgb, var(--line-2) 55%, transparent) 27px 28px);
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 14px}
+  .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+
+  /* ---------- header ---------- */
+  header.head{padding:22px 2px 12px}
+  .kicker{
+    display:flex;align-items:center;gap:8px;
+    font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);
+    font-weight:600;
+  }
+  .kicker .rule{flex:1;height:1px;background:var(--line)}
+  h1{
+    margin:10px 0 6px;
+    font-size:clamp(23px,7vw,32px);
+    line-height:1.12;
+    letter-spacing:-.035em;
+    font-weight:800;
+  }
+  h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--ink-2);font-size:13px}
+  .ticker{
+    margin-top:14px;padding:8px 10px;
+    border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    display:flex;gap:10px;align-items:center;
+    overflow:hidden;white-space:nowrap;
+    font-size:11.5px;color:var(--ink-2);
+    font-family:"JetBrains Mono",ui-monospace,monospace;
+  }
+  .ticker b{color:var(--ink);font-weight:600}
+  .ticker .sep{color:var(--ink-3)}
+
+  /* ---------- tabs ---------- */
+  nav.tabs{
+    display:flex;gap:2px;
+    margin:14px 0 0;
+    border-bottom:1px solid var(--line);
+    position:sticky;top:0;z-index:9;
+    background:var(--paper);
+    padding-top:6px;
+  }
+  .tab{
+    flex:1;min-width:0;
+    appearance:none;background:none;border:0;border-bottom:2px solid transparent;
+    margin-bottom:-1px;
+    padding:11px 2px 9px;
+    font:inherit;font-size:12.5px;font-weight:700;line-height:1.25;
+    color:var(--ink-3);cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    transition:color .15s;
+  }
+  .tab .n{font-family:"JetBrains Mono",monospace;font-size:10px;opacity:.7;font-weight:500}
+  .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+  .tab:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+
+  /* ---------- layout ---------- */
+  .panel{padding:14px 0 0;display:block}
+  .panel[hidden]{display:none}
+  .split{display:grid;gap:14px}
+  @media (min-width:880px){
+    .split{grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);align-items:start}
+    .sticky-results{position:sticky;top:52px}
+  }
+  .col{min-width:0}
+
+  /* ---------- receipt card ---------- */
+  .receipt{
+    position:relative;
+    background:var(--card);
+    border:1px solid var(--line);
+    padding:14px 15px 16px;
+    box-shadow:var(--shadow);
+  }
+  .receipt::before,.receipt::after{
+    content:"";
+    position:absolute;top:-7px;width:13px;height:13px;border-radius:50%;
+    background:var(--paper);
+  }
+  .receipt::before{left:-7px}
+  .receipt::after{right:-7px}
+  .receipt-h{
+    display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+    padding-bottom:9px;border-bottom:1px solid var(--ink);
+    margin-bottom:2px;
+  }
+  .receipt-h h2{margin:0;font-size:14px;font-weight:800;letter-spacing:-.02em}
+  .receipt-h .stamp{
+    font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.08em;
+    color:var(--accent);border:1px solid currentColor;padding:2px 5px;border-radius:2px;
+    transform:rotate(-1.5deg);text-transform:uppercase;white-space:nowrap;
+  }
+
+  /* ---------- fields ---------- */
+  .field{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;gap:10px;
+    padding:8px 0;
+    border-bottom:1px dotted var(--line);
+  }
+  .field > label{font-size:13px;color:var(--ink-2);min-width:0}
+  .field > label small{display:block;font-size:10.5px;color:var(--ink-3);line-height:1.35}
+  .control{display:flex;align-items:baseline;gap:4px;justify-content:flex-end;min-width:0}
+  .control .unit{font-size:11px;color:var(--ink-3);font-family:"JetBrains Mono",monospace}
+  input[type=number],input[type=text]{
+    font-family:"JetBrains Mono",ui-monospace,monospace;
+    font-variant-numeric:tabular-nums;
+    font-size:15px;color:var(--ink);
+    text-align:right;
+    width:132px;max-width:46vw;
+    padding:3px 0 2px;
+    background:transparent;
+    border:0;border-bottom:1px solid var(--line);
+    border-radius:0;
+    -moz-appearance:textfield;
+  }
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input:focus{outline:none;border-bottom-color:var(--accent);background:color-mix(in srgb, var(--mark) 30%, transparent)}
+  select{
+    font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);
+    background:transparent;
+    border:1px solid var(--line);border-radius:2px;
+    padding:5px 8px;
+    max-width:52vw;
+  }
+  select:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .check{
+    display:flex;gap:8px;align-items:flex-start;
+    padding:9px 0;font-size:12.5px;color:var(--ink-2);line-height:1.4;cursor:pointer;
+  }
+  .check input{
+    appearance:none;width:16px;height:16px;flex:0 0 16px;margin:1px 0 0;
+    border:1px solid var(--ink-3);border-radius:2px;background:transparent;
+  }
+  .check input:checked{background:var(--accent);border-color:var(--accent)}
+  .check input:checked::after{
+    content:"";display:block;width:9px;height:5px;margin:3px auto 0;
+    border-left:2px solid var(--accent-ink);border-bottom:2px solid var(--accent-ink);
+    transform:rotate(-45deg);
+  }
+  .hint{margin:6px 0 0;font-size:11px;color:var(--ink-3);line-height:1.45}
+  .hidden{display:none !important}
+
+  /* ---------- result rows ---------- */
+  .out{margin-top:10px}
+  .row{
+    display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+    padding:5px 0;font-size:13px;
+  }
+  .row .k{color:var(--ink-2);min-width:0}
+  .row .k small{display:block;color:var(--ink-3);font-size:10.5px}
+  .row .v{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums;font-size:13.5px;white-space:nowrap}
+  .row.dash > .k, .row.dash > .v{color:var(--ink-3)}
+  .rule-d{border:0;border-top:1px dashed var(--line);margin:8px 0}
+
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);margin-top:12px}
+  .cmp > div{background:var(--card);padding:11px 12px;min-width:0}
+  .cmp-tag{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);font-weight:700}
+  .cmp-amt{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums;font-size:clamp(17px,5.4vw,23px);font-weight:700;letter-spacing:-.03em;margin-top:4px;word-break:break-all;line-height:1.15}
+  .cmp ul{list-style:none;margin:7px 0 0;padding:0;font-size:11px;color:var(--ink-3);line-height:1.55}
+  .cmp ul b{font-weight:600;color:var(--ink-2);font-family:"JetBrains Mono",monospace}
+
+  .verdict{
+    margin-top:10px;padding:11px 13px;border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    background:var(--good-bg);border-color:transparent;
+  }
+  .verdict.lose{background:var(--bad-bg)}
+  .verdict .vt{font-size:11px;color:var(--ink-2);letter-spacing:.02em}
+  .verdict .vm{font-size:12px;font-weight:800;color:var(--good)}
+  .verdict.lose .vm{color:var(--bad)}
+  .verdict .vd{font-family:"JetBrains Mono",monospace;font-size:clamp(16px,5vw,21px);font-weight:700;letter-spacing:-.03em;color:var(--good);white-space:nowrap}
+  .verdict.lose .vd{color:var(--bad)}
+
+  .chip{
+    display:inline-flex;align-items:center;gap:5px;
+    font-size:10.5px;font-weight:700;letter-spacing:.02em;
+    padding:2px 7px;border-radius:99px;
+    background:var(--mark);color:var(--ink);
+    font-family:"JetBrains Mono",monospace;
+  }
+  .chip.ok{background:var(--good-bg);color:var(--good)}
+  .chip.no{background:var(--bad-bg);color:var(--bad)}
+
+  /* ---------- platform board ---------- */
+  .board{margin-top:12px}
+  .pf{
+    padding:11px 0 9px;border-bottom:1px dotted var(--line);
+    position:relative;
+  }
+  .pf:last-child{border-bottom:0}
+  .pf-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .pf-name{font-size:13.5px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:6px;min-width:0}
+  .pf-name span.small{font-weight:500;font-size:10.5px;color:var(--ink-3);letter-spacing:0}
+  .pf-profit{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums;font-size:15.5px;font-weight:700;white-space:nowrap}
+  .pf-profit.pos{color:var(--good)}
+  .pf-profit.neg{color:var(--bad)}
+  .pf-meta{
+    margin-top:3px;font-size:11px;color:var(--ink-3);line-height:1.5;
+  }
+  .pf-meta b{font-family:"JetBrains Mono",monospace;font-weight:600;color:var(--ink-2)}
+  .bar{height:3px;background:var(--line-2);margin-top:7px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--ink-3);transition:width .25s ease}
+  .pf.best .bar i{background:var(--good)}
+  .pf.best{background:linear-gradient(90deg, color-mix(in srgb, var(--good-bg) 70%, transparent), transparent 70%)}
+  .tag-best{
+    font-size:9px;font-weight:800;letter-spacing:.1em;
+    color:var(--good);border:1px solid currentColor;padding:1px 4px;border-radius:2px;
+    font-family:"JetBrains Mono",monospace;
+  }
+
+  /* ---------- reverse solver ---------- */
+  .rev-row{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:baseline;
+    padding:11px 0;border-bottom:1px dotted var(--line);
+  }
+  .rev-row .rn{font-size:13.5px;font-weight:800;min-width:0}
+  .rev-row .rn small{display:block;font-weight:500;font-size:10.5px;color:var(--ink-3);letter-spacing:0;margin-top:1px}
+  .rev-row .rv{text-align:right}
+  .rev-row .rv .big{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums;font-size:19px;font-weight:700;letter-spacing:-.03em}
+  .rev-row .rv .tiny{display:block;font-size:10.5px;color:var(--ink-3);font-family:"JetBrains Mono",monospace}
+  .rev-row.best .big{color:var(--good)}
+
+  /* ---------- upsell ---------- */
+  .upsell{
+    margin:22px 0 0;
+    padding:15px 15px 14px;
+    border:1px dashed var(--line);
+    background:color-mix(in srgb, var(--card) 70%, transparent);
+    position:relative;
+  }
+  .upsell .k{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);font-weight:700;margin:0 0 5px}
+  .upsell h2{margin:0 0 5px;font-size:14.5px;letter-spacing:-.02em}
+  .upsell p{margin:0;font-size:12px;color:var(--ink-2);line-height:1.55}
+  .upsell .row2{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .upsell button{
+    appearance:none;font:inherit;font-size:12px;font-weight:700;
+    background:transparent;color:var(--ink);border:1px solid var(--ink);
+    padding:6px 12px;border-radius:2px;cursor:pointer;
+  }
+  .upsell button:hover{background:var(--ink);color:var(--card)}
+  .upsell .ok{font-size:11.5px;color:var(--good);font-weight:700}
+
+  /* ---------- sources ---------- */
+  details.src{
+    margin:16px 0 0;border-top:1px solid var(--line);padding-top:10px;
+  }
+  details.src summary{
+    cursor:pointer;font-size:11.5px;font-weight:700;color:var(--ink-2);
+    letter-spacing:.02em;list-style:none;
+  }
+  details.src summary::-webkit-details-marker{display:none}
+  details.src summary::before{content:"▸ ";color:var(--accent)}
+  details.src[open] summary::before{content:"▾ "}
+  .src-body{font-size:11px;color:var(--ink-3);line-height:1.75;margin-top:8px}
+  .src-body h3{font-size:11.5px;color:var(--ink-2);margin:12px 0 3px;letter-spacing:.02em}
+  .src-body ul{margin:0;padding-left:14px}
+  .src-body code{
+    font-family:"JetBrains Mono",monospace;font-size:10.5px;
+    background:color-mix(in srgb, var(--mark) 45%, transparent);
+    padding:1px 4px;border-radius:2px;color:var(--ink-2);
+    word-break:break-all;
+  }
+  .src-body a{color:var(--ink-2)}
+  footer.foot{
+    margin:18px 0 0;padding-top:10px;border-top:1px solid var(--line);
+    font-size:10.5px;color:var(--ink-3);line-height:1.6;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="head">
+    <div class="kicker"><span>RESELL LEDGER</span><span class="rule"></span><span>2026.12.16 기준</span></div>
+    <h1>사고 <em>팔면</em> 얼마 남나</h1>
+    <p class="sub">크림 · 번개장터 · 중고나라 · 당근 · 해외직구 관부가세를 한 화면에서</p>
+    <div class="ticker">
+      <span>과세환율 <b>1,317.78</b>원/$</span><span class="sep">|</span>
+      <span>크림 L1 실효 <b>6.6%+2,750</b>원</span><span class="sep">|</span>
+      <span>번개장터 <b>6%</b></span><span class="sep">|</span>
+      <span>의류·신발 관세 <b>13%</b></span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="계산 모드">
+    <button class="tab" role="tab" data-tab="buy" aria-selected="true" aria-controls="panel-buy" id="tab-buy">
+      <span class="n">01</span>직구 vs 국내
+    </button>
+    <button class="tab" role="tab" data-tab="sell" aria-selected="false" aria-controls="panel-sell" id="tab-sell">
+      <span class="n">02</span>판매 실수령
+    </button>
+    <button class="tab" role="tab" data-tab="rev" aria-selected="false" aria-controls="panel-rev" id="tab-rev">
+      <span class="n">03</span>목표 역산
+    </button>
+  </nav>
+
+  <main>
+    <!-- ==================== 01 직구 vs 국내 ==================== -->
+    <section class="panel" id="panel-buy" data-panel="buy" role="tabpanel" aria-labelledby="tab-buy">
+      <div class="split">
+        <div class="col">
+          <div class="receipt">
+            <div class="receipt-h">
+              <h2>매입 조건</h2>
+              <span class="stamp">수입</span>
+            </div>
+
+            <div class="field">
+              <label for="cur">통화</label>
+              <select id="cur">
+                <option value="USD">USD $</option>
+                <option value="EUR">EUR €</option>
+                <option value="JPY">JPY ¥ (1엔)</option>
+                <option value="CNY">CNY ¥</option>
+                <option value="GBP">GBP £</option>
+                <option value="AUD">AUD A$</option>
+                <option value="HKD">HKD HK$</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="priceFx">상품가<small>현지 결제 금액</small></label>
+              <div class="control">
+                <input id="priceFx" type="number" inputmode="decimal" step="0.01" value="95">
+                <span class="unit fx-unit">USD</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="localFx">현지 세금·내륙배송<small>Sales Tax, 배대지까지 배송</small></label>
+              <div class="control">
+                <input id="localFx" type="number" inputmode="decimal" step="0.01" value="8">
+                <span class="unit fx-unit">USD</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="intlShip">국제배송비<small>배대지 수수료 포함 (과세가격에 들어감)</small></label>
+              <div class="control">
+                <input id="intlShip" type="number" inputmode="numeric" step="100" value="14000">
+                <span class="unit">원</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="rate">적용 환율<small>관세청 주간 고시 과세환율</small></label>
+              <div class="control">
+                <input id="rate" type="number" inputmode="decimal" step="0.01" value="1317.78">
+                <span class="unit">원</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="origin">발송 국가<small>미국 특송만 면세 $200</small></label>
+              <select id="origin">
+                <option value="US">미국 (특송)</option>
+                <option value="EU">EU</option>
+                <option value="OTHER">그 외 국가 / 우편</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="purpose">수입 목적</label>
+              <select id="purpose">
+                <option value="self">자가사용</option>
+                <option value="sale">판매용 (되팔이)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="dutyItem">품목</label>
+              <select id="dutyItem">
+                <option value="cloth">의류·신발 13%</option>
+                <option value="bag">가방·액세서리 8%</option>
+                <option value="elec">전자기기 0%</option>
+                <option value="custom">직접 입력</option>
+              </select>
+            </div>
+
+            <div class="field hidden" id="dutyCustomWrap">
+              <label for="dutyCustom">관세율 직접 입력</label>
+              <div class="control">
+                <input id="dutyCustom" type="number" inputmode="decimal" step="0.1" value="13">
+                <span class="unit">%</span>
+              </div>
+            </div>
+
+            <label class="check" for="fta">
+              <input id="fta" type="checkbox">
+              <span>원산지 증명 가능 (한·미 / 한·EU FTA → 관세 0%)<br><small style="color:var(--ink-3)">미국·EU산 + 원산지증명서를 수입신고 때 제출해야 인정</small></span>
+            </label>
+
+            <label class="check" for="simp">
+              <input id="simp" type="checkbox">
+              <span>간이세율로 통관 (의류·신발 18% 한 번에, 부가세 별도 없음)<br><small style="color:var(--ink-3)">특송·국제우편 자가사용 물품에 적용될 수 있음</small></span>
+            </label>
+
+            <div class="receipt-h" style="margin-top:14px">
+              <h2>비교할 국내가</h2>
+              <span class="stamp">국내</span>
+            </div>
+
+            <div class="field">
+              <label for="domestic">국내 구매가<small>크림 즉시구매가 · 중고 매물가 등</small></label>
+              <div class="control">
+                <input id="domestic" type="number" inputmode="numeric" step="1000" value="128000">
+                <span class="unit">원</span>
+              </div>
+            </div>
+
+            <label class="check" for="domKream">
+              <input id="domKream" type="checkbox" checked>
+              <span>크림 구매로 계산 (구매 수수료 3.3% + 배송비 포함)</span>
+            </label>
+
+            <div class="field" id="domShipWrap">
+              <label for="domShip">크림 배송</label>
+              <select id="domShip">
+                <option value="3000">일반배송 3,000원</option>
+                <option value="5000">빠른배송 5,000원</option>
+              </select>
+            </div>
+            <p class="hint" id="buyHint">관세청 고시 2026-12-13~12-19 적용 환율. 카드 결제 환율은 여기서 조금 달라질 수 있어요.</p>
+          </div>
+        </div>
+
+        <div class="col sticky-results">
+          <div class="receipt">
+            <div class="receipt-h">
+              <h2>직구 정산서</h2>
+              <span class="stamp" id="exemptStamp">면세</span>
+            </div>
+
+            <div class="out">
+              <div class="row">
+                <div class="k">물품가격 <small id="goodsUsdNote">면세 판단 기준 금액</small></div>
+                <div class="v" id="outGoodsUsd">$0</div>
+              </div>
+              <div class="row">
+                <div class="k">결제 금액 <small>상품가 + 현지 비용</small></div>
+                <div class="v" id="outPay">0원</div>
+              </div>
+              <div class="row">
+                <div class="k">과세가격 <small>결제금액 + 국제배송비</small></div>
+                <div class="v" id="outTaxable">0원</div>
+              </div>
+              <hr class="rule-d">
+              <div class="row" id="rowDuty">
+                <div class="k" id="dutyLabel">관세 13%</div>
+                <div class="v" id="outDuty">0원</div>
+              </div>
+              <div class="row" id="rowVat">
+                <div class="k">부가가치세 10%</div>
+                <div class="v" id="outVat">0원</div>
+              </div>
+              <div class="row">
+                <div class="k">관부가세 합계 <small id="effNote">과세가격 대비 0%</small></div>
+                <div class="v" id="outTaxTotal">0원</div>
+              </div>
+              <hr class="rule-d">
+              <div class="row" style="align-items:flex-end">
+                <div class="k" style="font-weight:700;color:var(--ink)">직구 총비용</div>
+                <div class="v" id="outImport" style="font-size:19px;font-weight:700">0원</div>
+              </div>
+            </div>
+
+            <div class="cmp">
+              <div>
+                <div class="cmp-tag">해외직구</div>
+                <div class="cmp-amt" id="cmpImport">—</div>
+                <ul id="cmpImportLines"></ul>
+              </div>
+              <div>
+                <div class="cmp-tag">국내 구매</div>
+                <div class="cmp-amt" id="cmpDomestic">—</div>
+                <ul id="cmpDomesticLines"></ul>
+              </div>
+            </div>
+
+            <div class="verdict" id="verdict" aria-live="polite">
+              <div>
+                <div class="vt" id="verdictWho">직구가 유리</div>
+                <div class="vm" id="verdictMsg">차액</div>
+              </div>
+              <div class="vd" id="verdictAmt">0원</div>
+            </div>
+            <p class="hint" id="verdictHint"></p>
+            <div style="margin-top:10px;display:flex;justify-content:flex-end">
+              <button id="sendToSellBtn" type="button" style="appearance:none;font:inherit;font-size:12px;font-weight:700;background:transparent;color:var(--accent);border:1px solid var(--accent);padding:6px 11px;border-radius:2px;cursor:pointer;">이 직구 총비용을 판매 원가로 넘기기 →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 02 판매 실수령 ==================== -->
+    <section class="panel" id="panel-sell" data-panel="sell" role="tabpanel" aria-labelledby="tab-sell" hidden>
+      <div class="split">
+        <div class="col">
+          <div class="receipt">
+            <div class="receipt-h">
+              <h2>판매 조건</h2>
+              <span class="stamp">판매</span>
+            </div>
+
+            <div class="field">
+              <label for="sellPrice">판매 희망가<small>올리려는 가격 (상품가)</small></label>
+              <div class="control">
+                <input id="sellPrice" type="number" inputmode="numeric" step="1000" value="128000">
+                <span class="unit">원</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="cost">매입 원가<small>배송비 포함 실제 들어간 돈</small></label>
+              <div class="control">
+                <input id="cost" type="number" inputmode="numeric" step="1000" value="85000">
+                <span class="unit">원</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="ship">판매자 부담 배송비<small>구매자 부담이면 0으로</small></label>
+              <div class="control">
+                <input id="ship" type="number" inputmode="numeric" step="500" value="3500">
+                <span class="unit">원</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="extra">기타 비용<small>포장·수선·세탁·광고</small></label>
+              <div class="control">
+                <input id="extra" type="number" inputmode="numeric" step="500" value="0">
+                <span class="unit">원</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="level">크림 판매자 등급<small>전월 실적 기준 (2026.12.2 적용)</small></label>
+              <select id="level">
+                <option value="L1">Level 1 · 6.00%</option>
+                <option value="L2">Level 2 · 5.85%</option>
+                <option value="L3">Level 3 · 5.70%</option>
+                <option value="L4">Level 4 · 5.60%</option>
+                <option value="L5">Level 5 · 5.50%</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="bjMode">번개장터 정산 방식</label>
+              <select id="bjMode">
+                <option value="bank">계좌 입금</option>
+                <option value="money">번개머니 (+2.5%)</option>
+              </select>
+            </div>
+            <p class="hint">크림 수수료는 기본 2,500원 + 등급 수수료에 부가세 10%를 더하고, 합계는 부가세 포함 30만 원에서 멈춥니다.</p>
+          </div>
+        </div>
+
+        <div class="col sticky-results">
+          <div class="receipt">
+            <div class="receipt-h">
+              <h2>플랫폼별 정산</h2>
+              <span class="stamp">손익</span>
+            </div>
+            <div class="board" id="sellBoard"></div>
+            <div class="cmp" style="margin-top:12px">
+              <div>
+                <div class="cmp-tag">정산 합계(최고)</div>
+                <div class="cmp-amt" id="sellBestNet">—</div>
+              </div>
+              <div>
+                <div class="cmp-tag">순수익(최고)</div>
+                <div class="cmp-amt" id="sellBestProfit" style="color:var(--good)">—</div>
+              </div>
+            </div>
+            <p class="hint">순수익 = 정산액 − 매입 원가 − 기타 비용. 마진율은 판매가 대비, ROI는 총투입(원가+배송+기타) 대비예요.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 03 목표 역산 ==================== -->
+    <section class="panel" id="panel-rev" data-panel="rev" role="tabpanel" aria-labelledby="tab-rev" hidden>
+      <div class="split">
+        <div class="col">
+          <div class="receipt">
+            <div class="receipt-h">
+              <h2>목표 조건</h2>
+              <span class="stamp">역산</span>
+            </div>
+
+            <div class="field">
+              <label for="costT">매입 원가</label>
+              <div class="control">
+                <input id="costT" type="number" inputmode="numeric" step="1000" value="85000">
+                <span class="unit">원</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="targetT">목표 순수익<small>최소한 이만큼 남기고 싶다</small></label>
+              <div class="control">
+                <input id="targetT" type="number" inputmode="numeric" step="1000" value="30000">
+                <span class="unit">원</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="shipT">판매자 부담 배송비</label>
+              <div class="control">
+                <input id="shipT" type="number" inputmode="numeric" step="500" value="3500">
+                <span class="unit">원</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="levelT">크림 판매자 등급</label>
+              <select id="levelT">
+                <option value="L1">Level 1 · 6.00%</option>
+                <option value="L2">Level 2 · 5.85%</option>
+                <option value="L3">Level 3 · 5.70%</option>
+                <option value="L4">Level 4 · 5.60%</option>
+                <option value="L5">Level 5 · 5.50%</option>
+              </select>
+            </div>
+            <p class="hint">각 플랫폼 수수료를 거꾸로 풀어, 목표를 남기는 최소 판매가를 구합니다. 1,000원 단위로 올림한 금액을 보여줘요.</p>
+          </div>
+        </div>
+
+        <div class="col sticky-results">
+          <div class="receipt">
+            <div class="receipt-h">
+              <h2>올려야 하는 가격</h2>
+              <span class="stamp" id="revStamp">최소가</span>
+            </div>
+            <div class="board" id="revBoard"></div>
+            <p class="hint" id="revHint"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2단계 안내 ==================== -->
+    <aside class="upsell">
+      <p class="k">NEXT · 준비 중</p>
+      <h2>더 상세한 매입·판매 장부 템플릿이 필요하다면?</h2>
+      <p>이번 달 매입가·판매가·수수료·순수익을 한 장에 정리하고, 어느 플랫폼이 남는지 자동으로 비교하는 장부를 만들고 있어요.</p>
+      <div class="row2">
+        <button id="interestBtn" type="button">관심 등록</button>
+        <span class="ok" id="interestMsg" hidden>등록됐어요. 나오면 가장 먼저 알려드릴게요.</span>
+      </div>
+    </aside>
+
+    <!-- ==================== 출처 ==================== -->
+    <details class="src">
+      <summary>적용한 수수료·세율과 출처 (2026.12.16 확인)</summary>
+      <div class="src-body">
+        <h3>크림 KREAM</h3>
+        <ul>
+          <li>판매 수수료(일반 카테고리, VAT 별도): 기본 2,500원 + 등급 수수료 5.50~6.00%. Level 1(&lt;150만원) 6.00% · L2(150만~800만원, 10건↑) 5.85% · L3(800만~2,000만원) 5.70% · L4(2,000만~6,000만원) 5.60% · L5(6,000만원↑) 5.50%</li>
+          <li>수수료 상한: 기본+등급 합계 VAT 포함 30만원 · 프리미엄 카테고리(샤넬·에르메스 가방, 롤렉스 등 시계): 기본 20,000원 + 2.6~3.0%</li>
+          <li>구매 수수료 3%(VAT 별도, 최대 30만원) · 구매 배송비 일반 3,000원 / 빠른 5,000원 · 판매자는 검수센터까지 선불 부담, 회수 배송비 5,000원</li>
+          <li>구매·판매 수수료는 공식 표기가 VAT 별도라, 이 계산기에서는 10%를 더해 3.3% / 6.6%+2,750원으로 계산합니다</li>
+          <li><code>https://kream.co.kr/faq/</code> (판매자 등급 2026.12.2 적용) · <code>https://kream.co.kr/faq/241</code> (구매자 수수료)</li>
+        </ul>
+        <h3>번개장터</h3>
+        <ul>
+          <li>일반상점 판매 수수료 6% (2025.9.17 09:00 이후 결제분부터) · 구매자 안전결제 수수료 0%</li>
+          <li>번개머니로 정산하면 상품금액의 2.5% 추가 혜택 (계좌로 출금하면 사라짐)</li>
+          <li>프로상점은 카테고리별 6~10% (의류 10%, 신발·스포츠/레저 8%→프로모션 6%) + 배송비 별도 상품은 배송비의 3.5%</li>
+          <li><code>https://help.bunjang.co.kr/faq/3/628</code> · <code>https://help.bunjang.co.kr/faq/11/537</code></li>
+        </ul>
+        <h3>중고나라 안심결제</h3>
+        <ul>
+          <li>판매자 2.5% · 구매자 3.5% (둘 다 상품 금액 2만원 초과 시, 2026.7.28 10:00 이후 결제분) · 2만원 이하는 양쪽 0%</li>
+          <li><code>https://web.joongna.com/cs-center/faq/273</code> · <code>https://web.joongna.com/cs-center/faq/16</code> · <code>https://web.joongna.com/notice/764</code></li>
+        </ul>
+        <h3>당근</h3>
+        <ul>
+          <li>안심결제·바로구매 구매자 보호 수수료 기본 3.3%를 구매자가 부담 (바로구매 오픈 한정 2.2% 병기 적용 중, 결제 화면 기준) · 판매자 수수료 없음 · 직거래 현금·계좌이체 수수료 없음</li>
+          <li><code>https://about.daangn.com/company/pr/archive/당근페이-안심결제-카드-결제-가능해진다/</code> · <code>https://about.daangn.com/company/pr/archive/당근-중고거래-바로구매-기능-도입/</code></li>
+        </ul>
+        <h3>해외직구 관부가세</h3>
+        <ul>
+          <li>면세·목록통관: 물품가격 미화 150달러 이하 (미국발 특송은 200달러 이하). 초과하면 초과분이 아니라 총과세가격 전체에 과세</li>
+          <li>물품가격 = 상품대금 + 현지 세금 + 현지 내륙운송비 (한국까지 오는 국제운송비·보험료는 제외, 명백히 구분될 때). 다만 과세될 때는 국제운송비까지 더해 과세가격을 만듦</li>
+          <li>관세 = 과세가격 × 관세율. 의류·신발 기본세율 13% (HS 61·62류, 6403·6404, 2026.1.1~12.31) · 부가세 = (과세가격 + 관세) × 10%</li>
+          <li>한·미 / 한·EU FTA 협정세율 0% (원산지 증명 필요) · 간이세율(관세법 시행령 별표 2): 가죽·섬유 의류·신발 18%, 그 외 15% (부가세·개별소비세 면제)</li>
+          <li>200만원 초과 가방·시계 등의 개별소비세·교육세, 주류·담배 세금은 이 계산기에서 제외</li>
+          <li><code>https://www.customs.go.kr/kcs/ad/tax/BuyTaxCalculation.do</code> · <code>https://www.law.go.kr</code> (관세법 시행령 별표 2) · <code>https://www.easylaw.go.kr</code> (찾기 쉬운 생활법령 해외직구)</li>
+        </ul>
+        <h3>환율 (관세청 주간 고시, 2026-12-13~12-19)</h3>
+        <ul>
+          <li>USD 1,317.78 · EUR 1,428.70 · JPY 8.1898 · CNY 197.52 · GBP 1,711.97 · AUD 865.44 · HKD 168.25</li>
+          <li>출처: 관세청 UNI-PASS 주간환율 (매주 갱신, 수입신고일이 속한 주의 전주 환율 기준)</li>
+        </ul>
+      </div>
+    </details>
+
+    <footer class="foot">
+      이 계산기는 참고용 추정값이에요. 실제 수수료·세액은 각 플랫폼의 결제·정산 화면과 세관의 과세가격·품목분류 판단으로 확정됩니다. 수수료율과 면세 기준은 공지로 바뀔 수 있어요.
+    </footer>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var LS = 'rc:';
+  var SS = 'rc.tab';
+
+  /* ---------- 기준값 (2026-12-16 확인) ---------- */
+  var RATES = {
+    USD: 1317.78, EUR: 1428.70, JPY: 8.1898, CNY: 197.52,
+    GBP: 1711.97, AUD: 865.44, HKD: 168.25
+  };
+  var CUR_UNIT = { USD: 'USD', EUR: 'EUR', JPY: 'JPY', CNY: 'CNY', GBP: 'GBP', AUD: 'AUD', HKD: 'HKD' };
+  var KREAM_BASE = 2500;          // 기본 수수료 (VAT 별도)
+  var KREAM_CAP = 300000;         // VAT 포함 상한
+  var KREAM_RATE = { L1: 0.06, L2: 0.0585, L3: 0.057, L4: 0.056, L5: 0.055 };
+  var VAT = 0.10;
+  var BUNJANG_RATE = 0.06;
+  var BUNJANG_MONEY_BONUS = 0.025;
+  var JOONGNA_RATE = 0.025;
+  var JOONGNA_BUYER_RATE = 0.035;
+  var JOONGNA_FREE_LIMIT = 20000;
+  var DANGN_BUYER_RATE = 0.033;
+  var KREAM_BUY_FEE = 0.03 * (1 + VAT);   // 3% VAT 별도 → 3.3%
+  var KREAM_BUY_SHIP = 3000;
+  var DUTY_RATES = { cloth: 0.13, bag: 0.08, elec: 0 };
+
+  /* ---------- 숫자 도우미 ---------- */
+  function nv(id) {
+    var el = $(id);
+    if (!el) return 0;
+    var v = parseFloat(String(el.value).replace(/,/g, ''));
+    return isFinite(v) ? v : 0;
+  }
+  function r0(n) { return Math.round(n); }
+  function group(n) {
+    var s = String(n);
+    var neg = s.charAt(0) === '-';
+    if (neg) { s = s.slice(1); }
+    var parts = s.split('.');
+    var ip = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    var fp = parts.length > 1 ? '.' + parts[1] : '';
+    return (neg ? '−' : '') + ip + fp;
+  }
+  function won(n) { return group(r0(n)) + '원'; }
+  function num(n) { return group(r0(n)); }
+  function usd(n) { return '$' + group(Math.round(n * 100) / 100); }
+  function pct(n) {
+    return String(Math.round(n * 1000) / 10) + '%';
+  }
+  function ceilUnit(n, unit) { return Math.ceil(n / unit) * unit; }
+
+  /* ---------- 플랫폼 계산식 ---------- */
+  function kreamFee(price, level) {
+    var rate = KREAM_RATE[level] != null ? KREAM_RATE[level] : KREAM_RATE.L1;
+    var raw = (KREAM_BASE + price * rate) * (1 + VAT);
+    return Math.min(raw, KREAM_CAP);
+  }
+  function bunjangFee(price) { return price * BUNJANG_RATE; }
+  function joongnaFee(price) { return price > JOONGNA_FREE_LIMIT ? price * JOONGNA_RATE : 0; }
+  function joongnaBuyerFee(price) { return price > JOONGNA_FREE_LIMIT ? price * JOONGNA_BUYER_RATE : 0; }
+
+  /* ---------- 탭 ---------- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('.panel'));
+
+  function selectTab(name) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('data-tab') === name;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    panels.forEach(function (p) {
+      if (p.getAttribute('data-panel') === name) { p.hidden = false; }
+      else { p.hidden = true; }
+    });
+    try { sessionStorage.setItem(SS, name); } catch (e) {}
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () { selectTab(t.getAttribute('data-tab')); });
+    t.addEventListener('keydown', function (ev) {
+      var i = tabs.indexOf(t);
+      if (ev.key === 'ArrowRight' && i < tabs.length - 1) { tabs[i + 1].focus(); tabs[i + 1].click(); }
+      if (ev.key === 'ArrowLeft' && i > 0) { tabs[i - 1].focus(); tabs[i - 1].click(); }
+    });
+  });
+
+  /* ==================== 01 직구 vs 국내 ==================== */
+  function renderBuy() {
+    var cur = $('cur').value || 'USD';
+    var rate = nv('rate') || RATES[cur] || RATES.USD;
+    var fx = nv('priceFx');
+    var local = nv('localFx');
+    var intl = nv('intlShip');
+
+    // 통화 단위 표기
+    Array.prototype.forEach.call(document.querySelectorAll('.fx-unit'), function (el) {
+      el.textContent = CUR_UNIT[cur] || cur;
+    });
+
+    var goodsKrw = (fx + local) * rate;                       // 결제 금액
+    var goodsUsd = (fx + local) * ((RATES[cur] || RATES.USD) / RATES.USD);    // 면세 판단용 USD 환산
+    var origin = $('origin').value || 'OTHER';
+    var forSale = $('purpose').value === 'sale';
+    var limit = origin === 'US' ? 200 : 150;
+    var exempt = !forSale && goodsUsd <= limit + 1e-9;
+
+    var taxable = goodsKrw + intl;
+    var duty = 0, vat = 0, effective = 0, mode = '';
+
+    var item = $('dutyItem').value || 'cloth';
+    var custom = nv('dutyCustom');
+    var dutyRate = item === 'custom' ? custom / 100 : (DUTY_RATES[item] != null ? DUTY_RATES[item] : 0.13);
+    if (item === 'custom') { $('dutyCustomWrap').classList.remove('hidden'); }
+    else { $('dutyCustomWrap').classList.add('hidden'); }
+
+    var simp = $('simp').checked;
+    var ftaOK = $('fta').checked && (origin === 'US' || origin === 'EU');
+
+    if (exempt) {
+      mode = '면세';
+    } else if (simp) {
+      var sr = (item === 'cloth') ? 0.18 : 0.15;
+      duty = taxable * sr;
+      vat = 0;
+      mode = '간이세율';
+      effective = taxable > 0 ? duty / taxable : 0;
+    } else {
+      var dr = ftaOK ? 0 : dutyRate;
+      duty = taxable * dr;
+      vat = (taxable + duty) * 0.10;
+      mode = ftaOK ? 'FTA 0%' : '기본세율';
+      effective = taxable > 0 ? (duty + vat) / taxable : 0;
+    }
+
+    var taxTotal = duty + vat;
+    var importTotal = goodsKrw + intl + taxTotal;
+
+    // 국내
+    var domPrice = nv('domestic');
+    var domKream = $('domKream').checked;
+    var domFee = domKream ? domPrice * KREAM_BUY_FEE : 0;
+    var domShip = domKream ? (nv('domShip') || KREAM_BUY_SHIP) : 0;
+    var domTotal = domPrice + domFee + domShip;
+    $('domShipWrap').classList.toggle('hidden', !domKream);
+
+    // 면세 스탬프
+    var stamp = $('exemptStamp');
+    stamp.textContent = exempt ? '면세' : (simp ? '간이세율' : (ftaOK ? 'FTA 0%' : '과세'));
+
+    // 상세
+    $('outGoodsUsd').textContent = usd(goodsUsd);
+    $('outPay').textContent = won(goodsKrw);
+    $('outTaxable').textContent = won(taxable);
+    $('outDuty').textContent = won(duty);
+    $('outVat').textContent = won(vat);
+    $('outTaxTotal').textContent = won(taxTotal);
+    $('outImport').textContent = won(importTotal);
+
+    // 관세 라벨
+    var lbl = $('dutyLabel');
+    if (exempt) {
+      lbl.innerHTML = '관세 · 부가세 <small>' + (origin === 'US' ? '미국 특송' : '일반') + ' 면세 한도 $' + limit + ' 이내</small>';
+    } else if (simp) {
+      lbl.innerHTML = '간이세율 ' + (item === 'cloth' ? '18%' : '15%') + ' <small>관세+부가세 한 번에</small>';
+    } else if (ftaOK) {
+      lbl.innerHTML = '관세 0% <small>FTA 협정세율</small>';
+    } else {
+      lbl.innerHTML = '관세 ' + pct(dutyRate) + ' <small>' + (forSale ? '판매용은 면세 없음' : '') + '</small>';
+    }
+    $('rowVat').classList.toggle('dash', exempt || simp);
+    $('effNote').textContent = exempt ? '면세' : '과세가격 대비 ' + pct(effective);
+    $('goodsUsdNote').textContent = forSale
+      ? '판매용 · 면세 한도 적용 안 됨'
+      : '면세 한도 $' + limit + (origin === 'US' ? ' (미국 특송)' : '');
+
+    // 비교 카드
+    $('cmpImport').textContent = won(importTotal);
+    $('cmpDomestic').textContent = won(domTotal);
+    $('sendToSellBtn').dataset.importTotal = String(r0(importTotal));
+    var li = [];
+    li.push('상품 <b>' + won(goodsKrw) + '</b>');
+    li.push('국제배송 <b>' + won(intl) + '</b>');
+    li.push('관부가세 <b>' + won(taxTotal) + '</b>');
+    $('cmpImportLines').innerHTML = li.map(function (s) { return '<li>' + s + '</li>'; }).join('');
+
+    var dl = [];
+    dl.push('상품가 <b>' + won(domPrice) + '</b>');
+    if (domKream) {
+      dl.push('구매 수수료 <b>' + won(domFee) + '</b>');
+      dl.push('배송비 <b>' + won(domShip) + '</b>');
+    }
+    $('cmpDomesticLines').innerHTML = dl.map(function (s) { return '<li>' + s + '</li>'; }).join('');
+
+    // 판정
+    var diff = domTotal - importTotal;
+    var v = $('verdict');
+    var who = $('verdictWho');
+    var msg = $('verdictMsg');
+    var amt = $('verdictAmt');
+    if (Math.abs(diff) < 1) {
+      v.classList.remove('lose');
+      who.textContent = '차이 없음';
+      msg.textContent = '직구와 국내가 같은 금액이에요';
+      amt.textContent = '0원';
+    } else if (diff > 0) {
+      v.classList.remove('lose');
+      who.textContent = '직구가 유리';
+      msg.textContent = '국내에서 사는 것보다';
+      amt.textContent = won(diff);
+    } else {
+      v.classList.add('lose');
+      who.textContent = '국내가 유리';
+      msg.textContent = '직구로 들여오는 것보다';
+      amt.textContent = won(-diff);
+    }
+
+    var hint = '';
+    if (exempt) {
+      hint = '물품가격 $' + (Math.round(goodsUsd * 100) / 100) + ' — ' + (origin === 'US' ? '미국 특송' : '일반') + ' 면세 한도 $' + limit + ' 이내라 세금이 없어요.';
+    } else if (simp) {
+      hint = '간이세율은 관세와 부가세를 한 세율로 매기는 방식이라, 13%+10%로 계산하는 것보다 대체로 적게 나옵니다. 실제 적용은 세관 판단이에요.';
+    } else if (ftaOK) {
+      hint = '원산지 증명이 인정되어 관세 0%, 부가세 10%만 붙었어요. 증명서를 못 내면 관세 ' + pct(dutyRate) + '로 다시 계산돼요.';
+    } else if (!forSale && goodsUsd > limit) {
+      hint = '한도를 ' + usd(goodsUsd - limit) + ' 넘어서, 초과분이 아니라 과세가격 전체에 세금이 붙었어요.';
+    } else {
+      hint = '과세가격 ' + won(taxable) + '에 관세 ' + pct(dutyRate) + '를 매기고, 그 합계에 부가세 10%를 다시 붙입니다.';
+    }
+    $('verdictHint').textContent = hint;
+  }
+
+  /* ==================== 02 판매 실수령 ==================== */
+  function renderSell() {
+    var P = nv('sellPrice');
+    var C = nv('cost');
+    var S = nv('ship');
+    var E = nv('extra');
+    var level = $('level').value || 'L1';
+    var bjMoney = $('bjMode').value === 'money';
+
+    var rows = [];
+    rows.push({
+      name: '크림 KREAM',
+      sub: '일반 카테고리 · ' + level,
+      fee: kreamFee(P, level),
+      ship: S,
+      bonus: 0,
+      buyer: P * (1 + KREAM_BUY_FEE) + KREAM_BUY_SHIP,
+      note: '구매자는 상품가 + 3%(VAT 별도) + 배송 3,000~5,000원'
+    });
+    rows.push({
+      name: '번개장터',
+      sub: bjMoney ? '일반상점 · 번개머니 정산' : '일반상점 · 계좌 정산',
+      fee: bunjangFee(P),
+      ship: S,
+      bonus: bjMoney ? P * BUNJANG_MONEY_BONUS : 0,
+      buyer: P,
+      note: bjMoney ? '구매자 수수료 0% · 추가 혜택은 출금하면 사라짐' : '구매자 수수료 0%'
+    });
+    rows.push({
+      name: '중고나라',
+      sub: '안심결제',
+      fee: joongnaFee(P),
+      ship: S,
+      bonus: 0,
+      buyer: P + joongnaBuyerFee(P),
+      note: '구매자는 2만원 초과 시 3.5% 추가 부담'
+    });
+    rows.push({
+      name: '당근',
+      sub: '안심결제 · 택배',
+      fee: 0,
+      ship: S,
+      bonus: 0,
+      buyer: P * (1 + DANGN_BUYER_RATE),
+      note: '판매자 수수료 0% · 구매자가 3.3% 부담'
+    });
+    rows.push({
+      name: '직거래',
+      sub: '현금 · 계좌이체',
+      fee: 0,
+      ship: 0,
+      bonus: 0,
+      buyer: P,
+      note: '수수료 없음 · 만나서 거래'
+    });
+
+    rows.forEach(function (r) {
+      r.net = P - r.fee + r.bonus - r.ship;
+      r.profit = r.net - C - E;
+      r.margin = P > 0 ? r.profit / P : 0;
+      var invest = C + E + r.ship;
+      r.roi = invest > 0 ? r.profit / invest : 0;
+    });
+
+    var market = rows.filter(function (r) { return r.name !== '직거래'; });
+    var best = market.reduce(function (a, b) { return b.profit > a.profit ? b : a; }, market[0]);
+
+    var html = rows.map(function (r) {
+      var isBest = r === best && r.profit > 0;
+      var cls = 'pf' + (isBest ? ' best' : '');
+      var pcls = r.profit >= 0 ? 'pos' : 'neg';
+      return '' +
+        '<div class="' + cls + '">' +
+          '<div class="pf-top">' +
+            '<div class="pf-name">' + r.name +
+              (isBest ? ' <span class="tag-best">BEST</span>' : '') +
+              ' <span class="small">' + r.sub + '</span>' +
+            '</div>' +
+            '<div class="pf-profit ' + pcls + '">' + (r.profit >= 0 ? '+' : '−') + num(Math.abs(r.profit)) + '원</div>' +
+          '</div>' +
+          '<div class="pf-meta">' +
+            '수수료 <b>' + num(r.fee) + '</b>' +
+            (r.bonus ? ' · 번개머니 <b>+' + num(r.bonus) + '</b>' : '') +
+            ' · 배송 <b>' + num(r.ship) + '</b>' +
+            ' → 정산 <b>' + num(r.net) + '</b>' +
+            ' · 마진 <b>' + pct(r.margin) + '</b>' +
+            ' · ROI <b>' + pct(r.roi) + '</b>' +
+          '</div>' +
+          '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, (P > 0 ? r.net / P : 0) * 100)) + '%"></i></div>' +
+          '<div class="pf-meta" style="margin-top:4px">' + r.note +
+            ' · 구매자 부담 <b>' + num(r.buyer) + '</b>' +
+          '</div>' +
+        '</div>';
+    }).join('');
+
+    $('sellBoard').innerHTML = html;
+    $('sellBestNet').textContent = won(best.net);
+    $('sellBestProfit').textContent = (best.profit >= 0 ? '+' : '−') + won(Math.abs(best.profit));
+    $('sellBestProfit').style.color = best.profit >= 0 ? 'var(--good)' : 'var(--bad)';
+  }
+
+  /* ==================== 03 목표 역산 ==================== */
+  function solveKream(need, level) {
+    var r = KREAM_RATE[level] != null ? KREAM_RATE[level] : KREAM_RATE.L1;
+    var p = (need + KREAM_BASE * (1 + VAT)) / (1 - r * (1 + VAT));
+    var fee = (KREAM_BASE + p * r) * (1 + VAT);
+    if (fee >= KREAM_CAP) { return need + KREAM_CAP; }
+    return p;
+  }
+
+  function renderRev() {
+    var C = nv('costT');
+    var T = nv('targetT');
+    var S = nv('shipT');
+    var level = $('levelT').value || 'L1';
+    var need = C + S + T;   // 정산액으로 이만큼 받아야 함
+
+    var rows = [
+      { name: '크림 KREAM', sub: '일반 · ' + level + ' · 상한 30만원', price: solveKream(need, level) },
+      { name: '번개장터', sub: '일반상점 6%', price: need / (1 - BUNJANG_RATE) },
+      { name: '중고나라', sub: '안심결제 2.5% (2만원 초과)', price: need > JOONGNA_FREE_LIMIT ? need / (1 - JOONGNA_RATE) : need },
+      { name: '당근', sub: '판매자 수수료 0%', price: need },
+      { name: '직거래', sub: '수수료·배송 없음', price: C + T }
+    ];
+
+    rows.forEach(function (r) {
+      r.raw = r.price;
+      r.listed = ceilUnit(r.price, 1000);
+    });
+    var market = rows.filter(function (r) { return r.name !== '직거래'; });
+    var best = market.reduce(function (a, b) { return b.listed < a.listed ? b : a; }, market[0]);
+
+    $('revBoard').innerHTML = rows.map(function (r) {
+      var isBest = r === best;
+      return '' +
+        '<div class="rev-row' + (isBest ? ' best' : '') + '">' +
+          '<div class="rn">' + r.name + (isBest ? ' <span class="tag-best">최저</span>' : '') +
+            '<small>' + r.sub + '</small>' +
+          '</div>' +
+          '<div class="rv">' +
+            '<span class="big">' + num(r.listed) + '원</span>' +
+            '<span class="tiny">최소 ' + num(Math.ceil(r.raw)) + '원</span>' +
+          '</div>' +
+        '</div>';
+    }).join('');
+
+    $('revHint').textContent =
+      '같은 ' + won(T) + '을 남기려면 ' + best.name + '이 ' + won(best.listed) + '(으)로 가장 낮아요. ' +
+      '크림 수수료 상한(30만원)이 걸리는 고가 상품은 실제 필요가가 더 낮을 수 있어요.';
+  }
+
+  /* ==================== 저장 · 초기화 ==================== */
+  function save(el) {
+    try {
+      if (el.type === 'checkbox') { localStorage.setItem(LS + el.id, el.checked ? '1' : '0'); }
+      else { localStorage.setItem(LS + el.id, el.value); }
+    } catch (e) {}
+  }
+
+  function restore() {
+    var els = document.querySelectorAll('input[id], select[id]');
+    Array.prototype.forEach.call(els, function (el) {
+      var v = null;
+      try { v = localStorage.getItem(LS + el.id); } catch (e) {}
+      if (v === null) return;
+      if (el.type === 'checkbox') { el.checked = v === '1'; }
+      else if (el.tagName === 'SELECT') {
+        var ok = Array.prototype.some.call(el.options, function (o) { return o.value === v; });
+        if (ok) el.value = v;
+      } else { el.value = v; }
+    });
+  }
+
+  function renderAll() {
+    renderBuy();
+    renderSell();
+    renderRev();
+  }
+
+  /* 통화 바꾸면 기본 환율·발송국도 같이 */
+  $('cur').addEventListener('change', function () {
+    var cur = $('cur').value;
+    $('rate').value = RATES[cur];
+    var o = $('origin');
+    o.value = cur === 'USD' ? 'US' : (cur === 'EUR' ? 'EU' : 'OTHER');
+    save($('rate'));
+    save(o);
+    renderBuy();
+  });
+
+  var els = document.querySelectorAll('input[id], select[id]');
+  Array.prototype.forEach.call(els, function (el) {
+    el.addEventListener('input', function () { save(el); renderAll(); });
+    el.addEventListener('change', function () { save(el); renderAll(); });
+  });
+
+  /* 직구 총비용 -> 판매/역산 매입 원가 넘기기 */
+  $('sendToSellBtn').addEventListener('click', function () {
+    var val = parseInt(this.dataset.importTotal || '0', 10);
+    if (!isFinite(val) || val <= 0) return;
+    $('cost').value = val;
+    $('costT').value = val;
+    save($('cost'));
+    save($('costT'));
+    renderAll();
+    selectTab('sell');
+  });
+
+  /* 관심 등록 */
+  (function () {
+    var btn = $('interestBtn');
+    var msg = $('interestMsg');
+    var done = false;
+    try { done = localStorage.getItem(LS + 'interest') === '1'; } catch (e) {}
+    if (done) { msg.hidden = false; btn.textContent = '등록 완료'; }
+    btn.addEventListener('click', function () {
+      try { localStorage.setItem(LS + 'interest', '1'); } catch (e) {}
+      msg.hidden = false;
+      btn.textContent = '등록 완료';
+    });
+  })();
+
+  /* 시작 */
+  restore();
+  var savedTab = null;
+  try { savedTab = sessionStorage.getItem(SS); } catch (e) {}
+  selectTab(savedTab && ['buy', 'sell', 'rev'].indexOf(savedTab) >= 0 ? savedTab : 'buy');
+  renderAll();
+})();
+</script>
+</body>
+</html>
