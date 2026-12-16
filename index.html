@@ -704,8 +704,7 @@
       <h2>더 상세한 매입·판매 장부 템플릿이 필요하다면?</h2>
       <p>이번 달 매입가·판매가·수수료·순수익을 한 장에 정리하고, 어느 플랫폼이 남는지 자동으로 비교하는 장부를 만들고 있어요.</p>
       <div class="row2">
-        <button id="interestBtn" type="button">관심 등록</button>
-        <span class="ok" id="interestMsg" hidden>등록됐어요. 나오면 가장 먼저 알려드릴게요.</span>
+        <a id="interestLink" href="https://docs.google.com/forms/d/e/1FAIpQLSdfRMbBZCXKss1jAaRdlNw8_ZsnehE8dq6WscV6m3ScG8YLsA/viewform" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;font:inherit;font-size:12px;font-weight:700;background:var(--ink);color:var(--card);border:1px solid var(--ink);padding:7px 13px;border-radius:2px;">출시 사전 알림 신청 →</a>
       </div>
     </aside>
 
@@ -1201,19 +1200,7 @@
     selectTab('sell');
   });
 
-  /* 관심 등록 */
-  (function () {
-    var btn = $('interestBtn');
-    var msg = $('interestMsg');
-    var done = false;
-    try { done = localStorage.getItem(LS + 'interest') === '1'; } catch (e) {}
-    if (done) { msg.hidden = false; btn.textContent = '등록 완료'; }
-    btn.addEventListener('click', function () {
-      try { localStorage.setItem(LS + 'interest', '1'); } catch (e) {}
-      msg.hidden = false;
-      btn.textContent = '등록 완료';
-    });
-  })();
+  /* 관심 등록 링크는 HTML <a> 태그로 직접 연결됨 */
 
   /* 시작 */
   restore();
